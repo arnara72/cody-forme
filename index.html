@@ -115,39 +115,49 @@
     const starsEl = document.getElementById("stars");
 
     function parla(testo, callbackFine) {
+      const minTempo = Math.max(4500, testo.length * 135);
+      const inizio = Date.now();
+
       if (!('speechSynthesis' in window)) {
-        if (callbackFine) setTimeout(callbackFine, 2200);
+        if (callbackFine) setTimeout(callbackFine, minTempo);
         return;
       }
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(testo.toLowerCase());
-      window.utteranceCorrente = u;
-      u.lang = "it-IT";
-      u.rate = 0.88;
-      u.pitch = 1.15;
-      const voci = window.speechSynthesis.getVoices();
-      const vociIta = voci.filter(v => v.lang && v.lang.toLowerCase().startsWith("it"));
-      const vIta = vociIta.find(v => /elsa|alice|isabella|federica|google italiano|female|donna/i.test(v.name)) || vociIta[0];
-      if (vIta) u.voice = vIta;
 
-      const durataStimata = Math.max(3400, testo.length * 95);
       let chiamato = false;
       const termina = () => {
         staParlando = false;
         if (!chiamato && callbackFine) {
           chiamato = true;
-          setTimeout(callbackFine, 1500);
+          const trascorso = Date.now() - inizio;
+          const attesaResidua = Math.max(1500, minTempo - trascorso);
+          setTimeout(callbackFine, attesaResidua);
         }
       };
 
-      u.onstart = () => { staParlando = true; };
-      u.onend = termina;
-      u.onerror = () => {
-        staParlando = false;
-        setTimeout(termina, durataStimata);
+      const avviaVoce = () => {
+        const u = new SpeechSynthesisUtterance(testo.toLowerCase());
+        window.utteranceCorrente = u;
+        u.lang = "it-IT";
+        u.rate = 0.92;
+        u.pitch = 1.12;
+        const voci = window.speechSynthesis.getVoices();
+        const vociIta = voci.filter(v => v.lang && v.lang.toLowerCase().startsWith("it"));
+        const vIta = vociIta.find(v => /elsa|alice|isabella|federica|google italiano|female|donna/i.test(v.name)) || vociIta[0];
+        if (vIta) u.voice = vIta;
+
+        u.onstart = () => { staParlando = true; };
+        u.onend = termina;
+        u.onerror = termina;
+        window.speechSynthesis.speak(u);
+        setTimeout(termina, minTempo + 2000);
       };
-      window.speechSynthesis.speak(u);
-      setTimeout(termina, durataStimata + 1600);
+
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+        setTimeout(avviaVoce, 90);
+      } else {
+        avviaVoce();
+      }
     }
 
     if ('speechSynthesis' in window) {
@@ -213,8 +223,8 @@
         esulta = true;
         setTimeout(() => { esulta = false; }, 1800);
         const nomeTrovato = modalita === "forme" ? item.f.nome : descriviElemento(item.f, item.c);
-        msgEl.textContent = "BRAVISSIMO! HAI TROVATO " + nomeTrovato + "! 🎉";
-        parla("Bravissimo! Hai trovato " + nomeTrovato, () => {
+        msgEl.textContent = "BRAVISSIMO! È " + nomeTrovato + "! 🎉";
+        parla("Bravissimo! È " + nomeTrovato, () => {
           nuovaSfida(true);
         });
       } else {
