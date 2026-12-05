@@ -114,10 +114,14 @@
     const msgEl = document.getElementById("cody-msg");
     const starsEl = document.getElementById("stars");
 
-    function parla(testo) {
-      if (!('speechSynthesis' in window)) return;
+    function parla(testo, callbackFine) {
+      if (!('speechSynthesis' in window)) {
+        if (callbackFine) setTimeout(callbackFine, 2200);
+        return;
+      }
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(testo.toLowerCase());
+      window.utteranceCorrente = u;
       u.lang = "it-IT";
       u.rate = 0.88;
       u.pitch = 1.15;
@@ -125,10 +129,25 @@
       const vociIta = voci.filter(v => v.lang && v.lang.toLowerCase().startsWith("it"));
       const vIta = vociIta.find(v => /elsa|alice|isabella|federica|google italiano|female|donna/i.test(v.name)) || vociIta[0];
       if (vIta) u.voice = vIta;
+
+      const durataStimata = Math.max(3400, testo.length * 95);
+      let chiamato = false;
+      const termina = () => {
+        staParlando = false;
+        if (!chiamato && callbackFine) {
+          chiamato = true;
+          setTimeout(callbackFine, 1500);
+        }
+      };
+
       u.onstart = () => { staParlando = true; };
-      u.onend = () => { staParlando = false; };
-      u.onerror = () => { staParlando = false; };
+      u.onend = termina;
+      u.onerror = () => {
+        staParlando = false;
+        setTimeout(termina, durataStimata);
+      };
       window.speechSynthesis.speak(u);
+      setTimeout(termina, durataStimata + 1600);
     }
 
     if ('speechSynthesis' in window) {
@@ -192,14 +211,17 @@
         stelle++;
         starsEl.textContent = stelle;
         esulta = true;
-        setTimeout(() => { esulta = false; }, 1600);
-        msgEl.textContent = "BRAVISSIMO! HAI TROVATO " + descriviElemento(item.f, item.c) + "! 🎉";
-        parla("Bravissimo! Hai trovato " + descriviElemento(item.f, item.c));
-        setTimeout(() => nuovaSfida(true), 2100);
+        setTimeout(() => { esulta = false; }, 1800);
+        const nomeTrovato = modalita === "forme" ? item.f.nome : descriviElemento(item.f, item.c);
+        msgEl.textContent = "BRAVISSIMO! HAI TROVATO " + nomeTrovato + "! 🎉";
+        parla("Bravissimo! Hai trovato " + nomeTrovato, () => {
+          nuovaSfida(true);
+        });
       } else {
         btn.classList.add("wrong");
-        msgEl.textContent = "QUELLO È " + descriviElemento(item.f, item.c) + "! RIPROVA 💪";
-        parla("Quello è " + descriviElemento(item.f, item.c) + ". " + comandoVoce);
+        const nomeErrato = modalita === "forme" ? item.f.nome : descriviElemento(item.f, item.c);
+        msgEl.textContent = "QUELLO È " + nomeErrato + "! RIPROVA 💪";
+        parla("Quello è " + nomeErrato + ". " + comandoVoce);
       }
     }
 
